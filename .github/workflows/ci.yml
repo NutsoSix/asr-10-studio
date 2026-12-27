@@ -1,0 +1,29 @@
+# Builds the plugin and runs the core tests (without any Ensoniq files) on every push.
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cd plugins\ASR10Studio
+          cl /nologo /O2 /MP /std:c++20 /EHsc /fp:fast /bigobj Tests\EngineTests.cpp Source\Engine.cpp Source\Factory.cpp /Fe:EngineTests.exe || exit /b 1
+          EngineTests.exe || exit /b 1
+          cl /nologo /O2 /MP /std:c++20 /EHsc /fp:fast /bigobj Tests\EditTests.cpp Source\SampleEdit.cpp Source\Engine.cpp Source\Factory.cpp /Fe:EditTests.exe || exit /b 1
+          EditTests.exe || exit /b 1
+      - name: JUCE 9.0.1
+        run: git clone --branch 9.0.1 --depth 1 https://github.com/juce-framework/JUCE _tools/JUCE
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel --target ASR10Studio_VST3 ASR10Studio_Standalone
